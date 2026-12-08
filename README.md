@@ -6,6 +6,42 @@ and feature-map explanations, plus a Gemini-powered assistant that can explain t
 
 > Educational / research use only. Not a medical device and not a substitute for professional diagnosis.
 
+![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?logo=python&logoColor=white)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.20-FF6F00?logo=tensorflow&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Accuracy](https://img.shields.io/badge/Test%20accuracy-85.3%25-2E9E4F)
+
+## Screenshots
+
+| Login | Create Account |
+|---|---|
+| <img src="docs/screenshots/login.png" width="100%"/> | <img src="docs/screenshots/register.png" width="100%"/> |
+
+**Dashboard** (recent chats, chat area, drag-and-drop upload, analysis results and feature maps)
+
+<img src="docs/screenshots/dashboard.png" width="100%"/>
+
+<!-- Add after capturing an analysis, then remove these comment markers:
+**Prediction result and AI chat**
+
+<img src="docs/screenshots/result.png" width="100%"/>
+-->
+
+## Features
+
+- 3-class osteosarcoma classification with class probabilities and confidence
+- Grad-CAM heatmaps and feature maps for every prediction
+- Gemini-powered chat assistant that explains the stored result or answers osteosarcoma questions
+- Secure registration and login (bcrypt password hashing, JWT)
+- Per-user prediction history and chat history (SQLite)
+- Drag-and-drop image upload (JPG, JPEG, PNG, BMP, TIF, TIFF, WEBP)
+- Interactive API docs (Swagger UI)
+
+## Architecture
+
+<img src="docs/images/architecture.png" alt="System architecture" width="90%"/>
+
 ## Project structure
 
 ```
@@ -15,6 +51,7 @@ artifacts/      Trained model (models/best_model.keras), evaluation figures and 
 frontend/       React + Vite + Tailwind frontend
 example/        Sample image for quick testing
 uploads/        Temporary upload folder (files are deleted after prediction)
+docs/           README images
 ```
 
 ## Run it
@@ -58,11 +95,52 @@ and press send.
 | Current user (sidebar)     | `GET /users/me`                  | Bearer token                            |
 | Upload image + send        | `POST /prediction/predict`       | multipart `file`; returns class, confidence, probabilities, image URLs |
 | Recent scans (sidebar)     | `GET /prediction/history`        |                                         |
+| Prediction details         | `GET /prediction/{id}`           | owner only                              |
+| Delete a scan              | `DELETE /prediction/{id}`        | owner only                              |
 | Chat message               | `POST /chat/`                    | `{ message, prediction_id }`            |
+| Chat history               | `GET /chat/history`              |                                         |
 | Grad-CAM / feature maps    | `GET /media/predictions/...`     | static files served by the backend      |
 
 The frontend reads the backend address from `VITE_API_URL` (`frontend/.env`). The backend allows the
 frontend origin through `CORS_ORIGINS` (`.env`); add your URL there if you deploy the frontend elsewhere.
+
+## Model: OsteoVisionNet
+
+<img src="docs/images/model_architecture.png" alt="OsteoVisionNet" width="95%"/>
+
+Stem + four residual blocks of depthwise separable convolutions (32, 64, 128, 256 filters), global average
+pooling, Dense 128, Dropout 0.5, Softmax(3). About 0.22 M parameters. Trained with Adam (3e-4), batch size 16,
+balanced class weights, early stopping and learning-rate reduction (stopped at epoch 28, best validation
+accuracy 90.5% at epoch 13).
+
+<img src="docs/images/dataset_samples.png" alt="Dataset samples" width="80%"/>
+
+## Model performance (test set, 177 images)
+
+| Class | Precision | Recall | F1-score | Support |
+|---|---|---|---|---|
+| Non-Tumor | 0.9375 | 0.8242 | 0.8772 | 91 |
+| Non-Viable-Tumor | 0.8372 | 0.8571 | 0.8471 | 42 |
+| Viable | 0.7407 | 0.9091 | 0.8163 | 44 |
+| **Accuracy** | | | **0.8531** | 177 |
+| Macro average | 0.8385 | 0.8635 | 0.8469 | 177 |
+
+ROC AUC (one-vs-rest): 0.96 (Non-Tumor), 0.97 (Non-Viable-Tumor), 0.98 (Viable).
+See `artifacts/reports/` and `artifacts/figures/` for the full outputs.
+
+| Confusion matrix | ROC curves |
+|---|---|
+| <img src="docs/images/confusion_matrix.png" width="100%"/> | <img src="docs/images/roc_curve.png" width="100%"/> |
+| **Accuracy** | **Loss** |
+| <img src="docs/images/accuracy_curve.png" width="100%"/> | <img src="docs/images/loss_curve.png" width="100%"/> |
+
+## Explainability (Grad-CAM and feature maps)
+
+<img src="docs/images/gradcam_example_1.png" alt="Grad-CAM example 1" width="95%"/>
+
+<img src="docs/images/gradcam_example_2.png" alt="Grad-CAM example 2" width="95%"/>
+
+<img src="docs/images/feature_maps.png" alt="Feature maps" width="55%"/>
 
 ## Notes
 
@@ -71,11 +149,13 @@ frontend origin through `CORS_ORIGINS` (`.env`); add your URL there if you deplo
 - The first prediction after startup is slower because the TensorFlow model loads then.
 - To retrain, put your dataset in `data/raw/dataset/{train,validate,test}/<class>/` and run
   `python -m src.training.train` (the dataset is not included in this repo).
+- Results come from a single run on 177 test images of one public dataset and are not clinically validated.
 
-## Model performance (test set, 177 images)
+## Future work
 
-Accuracy 85.3%, macro F1 0.847. See `artifacts/reports/` and `artifacts/figures/`.
+Whole slide image support, transfer learning, password-recovery backend, Docker/cloud deployment with HTTPS,
+automated tests, and clinical validation.
 
-## Author
+## Authors
 
-**Pardhiva Reddy** - B.Tech Computer Science (AI, Computer Vision, Deep Learning, Medical AI)
+**Tippala Pardhiva Reddy** 
